@@ -59,13 +59,14 @@ The app fetches all 30 maturities sequentially (with a 250ms pause to respect ra
 
 ## Running locally
 
-No build step required beyond a standard React setup. Drop `yield-curve-heatmap.jsx` into any React project with `d3` available, or paste it directly into a Claude artifact / CodeSandbox.
-
 ```bash
-npm install d3
+git clone --recurse-submodules https://github.com/julianhilgemann/yield_curve_heatmap_app.git
+cd yield_curve_heatmap_app
+npm install
+npm run dev
 ```
 
-Then import and render `<YieldCurveApp />` as your root component.
+`--recurse-submodules` fetches the design system the build needs. In an existing clone, run `git submodule update --init`.
 
 ---
 
@@ -77,7 +78,7 @@ Then import and render `<YieldCurveApp />` as your root component.
 | Data viz | D3 v7 (color interpolators, scales) |
 | Rendering | HTML5 Canvas (`ImageData` for pixel-level bilinear interpolation) |
 | Data | Bundesbank SDMX REST API → CSV |
-| Fonts | IBM Plex Mono · Inter (Google Fonts) |
+| Look | [design-system](https://github.com/julianhilgemann/design-system) (git submodule): tokens for page, canvas and 3D view, shared components, system fonts |
 
 ---
 

@@ -1,0 +1,241 @@
+/* What only the yield curve app has: the chart, its tooltip, the palette list
+   and the two-ended sliders. The shell around them is shell.css. */
+
+.app {
+    display: grid;
+    grid-template-columns: var(--panel-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: var(--edge);
+    height: 100vh;
+    height: 100dvh;
+    padding: calc(var(--edge) * 1.75 + var(--nav-height)) var(--edge) var(--edge);
+}
+
+.source {
+    white-space: nowrap;
+}
+
+/* ── Chart ── the canvas is out of the flow, so its own size never feeds back
+   into the box it is measured from. */
+.figure {
+    position: relative;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    border-radius: var(--radius-panel);
+    background: rgb(var(--color-surface));
+}
+
+.figure::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: 1px solid var(--line);
+    border-radius: inherit;
+    pointer-events: none;
+}
+
+.figure canvas {
+    display: block;
+}
+
+.figure > canvas {
+    position: absolute;
+    inset: 0;
+    cursor: crosshair;
+}
+
+.plot {
+    width: 100%;
+    height: 100%;
+}
+
+.figure-wait {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    color: rgb(var(--color-ink-muted));
+}
+
+/* ── Tooltip ── */
+.tooltip {
+    position: fixed;
+    z-index: 100;
+    padding: 0.625rem 0.875rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-control);
+    background: rgb(var(--color-surface) / 0.96);
+    box-shadow: var(--shadow-panel);
+    pointer-events: none;
+}
+
+.tooltip .stat-value {
+    font-size: 1.375rem;
+}
+
+.spread {
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--seg-extras);
+}
+
+.spread.is-inverted {
+    color: var(--seg-foundation);
+}
+
+/* ── Controls ── */
+.group > * + .hint,
+.group > * + .btn,
+.group > * + .meta,
+.group > * + .progress {
+    margin-top: 0.75rem;
+}
+
+.group-title + * {
+    margin-top: 0 !important;
+}
+
+.warn {
+    color: rgb(var(--color-warn));
+}
+
+.ends {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.375rem;
+    font-size: 0.875rem;
+    color: rgb(var(--color-ink));
+    font-variant-numeric: tabular-nums;
+}
+
+.scale {
+    margin-bottom: 1rem;
+}
+
+.scale-bar {
+    height: 0.625rem;
+    border-radius: var(--radius-pill);
+}
+
+.scale-name {
+    color: rgb(var(--color-ink-muted));
+}
+
+.palettes {
+    display: grid;
+    gap: 0.25rem;
+    margin: 0.75rem -0.5rem 0;
+}
+
+.palette {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
+    align-items: center;
+    gap: 0.75rem;
+    min-height: 2.25rem;
+    padding: 0 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    text-align: left;
+    color: rgb(var(--color-ink-muted));
+    transition:
+        color var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out);
+}
+
+.palette-bar {
+    height: 1rem;
+    border-radius: var(--radius-chip);
+}
+
+.palette-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .palette:hover {
+        background: var(--wash);
+        color: rgb(var(--color-ink-strong));
+    }
+}
+
+.palette[aria-pressed="true"] {
+    background: var(--wash-strong);
+    color: rgb(var(--color-primary));
+}
+
+/* ── Two-ended slider ── rc-slider, drawn like `.slider`. */
+.group .rc-slider {
+    width: auto;
+    height: 1.5rem;
+    margin: 0 0.5rem;
+    padding: 0.625rem 0;
+}
+
+.group .rc-slider-rail {
+    height: 4px;
+    background: var(--line-strong);
+}
+
+.group .rc-slider-track {
+    height: 4px;
+    background: rgb(var(--color-primary));
+}
+
+.group .rc-slider-handle {
+    width: 1rem;
+    height: 1rem;
+    margin-top: -6px;
+    border: 3px solid rgb(var(--color-primary));
+    background: rgb(var(--color-background));
+    opacity: 1;
+    box-shadow: none;
+}
+
+.group .rc-slider-handle:focus-visible {
+    outline: var(--focus-width) solid rgb(var(--focus-color));
+    outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+    .app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(0, 1fr) 44dvh;
+        gap: 0.625rem;
+        padding-bottom: max(var(--edge), env(safe-area-inset-bottom));
+    }
+
+    .figure {
+        grid-row: 1;
+    }
+
+    .source {
+        display: none;
+    }
+
+    .tabs {
+        flex: none;
+        padding: 0.625rem 0.625rem 0;
+    }
+
+    /* Three rows of swatches fit the sheet without scrolling sideways. */
+    .palettes {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.25rem;
+    }
+
+    .palette {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.25rem;
+        padding: 0.5rem;
+    }
+
+    .group .rc-slider {
+        height: 2rem;
+        padding: 0.875rem 0;
+    }
+}

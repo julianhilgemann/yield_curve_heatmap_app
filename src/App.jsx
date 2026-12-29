@@ -3,6 +3,21 @@ import * as d3 from "d3";
 import Slider from "rc-slider";
 import "rc-slider/assets/index.css";
 import Plot from "react-plotly.js";
+import { alpha, color, font, mixHex, rgba } from "../design-system/tokens.mjs";
+import { Credit, CupIcon, Dialog, DownloadIcon, Group, Nav, Segmented, Switch } from "./shell";
+import "./shell.css";
+import "./heatmap.css";
+
+const SITE_URL = "https://julianhilgemann.com/start/?utm_source=github&utm_medium=referral&utm_campaign=heatmapp&utm_content=app";
+const REPO_URL = "https://github.com/julianhilgemann/yield_curve_heatmap_app";
+
+// The canvas and Plotly cannot read CSS variables, so they take the tokens themselves.
+const FONT = font.sans.join(", ");
+const LINE = rgba(color.contrast, alpha.line.DEFAULT);
+const LINE_STRONG = rgba(color.contrast, alpha.line.strong);
+// Plotly's 3D axes ignore opacity, so their hairline is mixed into the surface.
+const LINE_3D = mixHex(color.surface, color.contrast, alpha.line.strong);
+const PHONE = "(max-width: 768px)";
 
 // ── Bundesbank API ────────────────────────────────────────────────────────────
 
@@ -239,7 +254,7 @@ function renderCanvas(canvas, { recs, cfn, invertColors = false, minV, maxV, col
   const ph = H - P.t - P.b;
 
   // Background
-  ctx.fillStyle = "#07090F";
+  ctx.fillStyle = color.surface;
   ctx.fillRect(0, 0, W, H);
 
   const fr = recs.filter((r) => r.maturity >= matMin && r.maturity <= matMax);
@@ -318,7 +333,7 @@ function renderCanvas(canvas, { recs, cfn, invertColors = false, minV, maxV, col
   ctx.putImageData(img, Math.round(P.l * dpr), Math.round(P.t * dpr));
 
   // ── Plot border ──
-  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.strokeStyle = LINE;
   ctx.lineWidth = 0.75;
   ctx.strokeRect(P.l + 0.5, P.t + 0.5, pw - 1, ph - 1);
 
@@ -326,7 +341,7 @@ function renderCanvas(canvas, { recs, cfn, invertColors = false, minV, maxV, col
 
   // ── Grid lines ──
   if (showGrid) {
-    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.strokeStyle = rgba(color.contrast, alpha.line.subtle);
     ctx.lineWidth = 0.5;
     const uYrs = [...new Set(dates.map((d) => d.slice(0, 4)))];
     uYrs.forEach((yr) => {
@@ -344,9 +359,9 @@ function renderCanvas(canvas, { recs, cfn, invertColors = false, minV, maxV, col
   }
 
   // ── Axes ──
-  const ink = "rgba(255,255,255,0.45)";
-  const fs = Math.max(9, Math.min(12, W / 100));
-  ctx.font = `500 ${fs}px "IBM Plex Mono", "Courier New", monospace`;
+  const ink = color.ink.muted;
+  const fs = Math.max(11, Math.min(13, W / 100));
+  ctx.font = `500 ${fs}px ${FONT}`;
   ctx.fillStyle = ink;
 
   // X: year labels
@@ -360,7 +375,7 @@ function renderCanvas(canvas, { recs, cfn, invertColors = false, minV, maxV, col
     const xp = P.l + (fi / (nD - 1)) * pw;
     ctx.fillStyle = ink;
     ctx.fillText(yr, xp, P.t + ph + 10);
-    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.strokeStyle = LINE_STRONG;
     ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.moveTo(xp, P.t + ph); ctx.lineTo(xp, P.t + ph + 5); ctx.stroke();
   });
@@ -375,7 +390,7 @@ function renderCanvas(canvas, { recs, cfn, invertColors = false, minV, maxV, col
     const yp = P.t + ph - (mi / (nM - 1)) * ph;
     ctx.fillStyle = ink;
     ctx.fillText(`${mat}Y`, P.l - 8, yp);
-    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.strokeStyle = LINE_STRONG;
     ctx.lineWidth = 0.5;
     ctx.beginPath(); ctx.moveTo(P.l - 4, yp); ctx.lineTo(P.l, yp); ctx.stroke();
   });
@@ -410,13 +425,13 @@ export default function YieldCurveApp() {
   const [exporting, setExporting] = useState(false);
   const [mobTab, setMobTab] = useState("palette");
   const [dims, setDims] = useState({ w: 800, h: 500 });
-  const [isMobile, setIsMobile] = useState(false);
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(PHONE).matches);
 
   useEffect(() => {
-    const check = () => setIsMobile(window.innerWidth < 768);
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
+    const phone = window.matchMedia(PHONE);
+    const check = () => setIsMobile(phone.matches);
+    phone.addEventListener("change", check);
+    return () => phone.removeEventListener("change", check);
   }, []);
 
   const maxDataYear = useMemo(() => {
@@ -533,7 +548,7 @@ export default function YieldCurveApp() {
       cmin,
       cmax,
       contours: {
-        z: { show: true, usecolormap: true, highlightcolor: "#fff", project: { z: true } }
+        z: { show: true, usecolormap: true, highlightcolor: color.ink.strong, project: { z: true } }
       },
       hoverinfo: "x+y+z",
       showscale: false
@@ -592,7 +607,7 @@ export default function YieldCurveApp() {
       }
       if (!all.length) throw new Error("No data returned");
       setRecs(all);
-      setDataSource(`Data: Bundesbank`);
+      setDataSource("Data: Bundesbank");
       
       // Reset view to default
       setStartYear(fetchStartY);
@@ -743,1207 +758,219 @@ export default function YieldCurveApp() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, [recs, matMin, matMax, startYear, endYear]);
 
-  // Color bar gradient CSS string
-  const colorBarGrad = useMemo(() => {
-    const fn = PALETTES[palette].fn;
-    const stops = Array.from({ length: 14 }, (_, i) => fn(invertColors ? 1 - i / 13 : i / 13)).join(", ");
-    return `linear-gradient(to right, ${stops})`;
-  }, [palette, invertColors]);
+  // ── Control groups ── the sidebar stacks them all, the phone sheet shows
+  // the ones its open tab asks for.
+  const closePopup = useCallback(() => setShowPopup(false), []);
+  const gradient = (k) => {
+    const stops = Array.from({ length: 20 }, (_, i) => PALETTES[k].fn(invertColors ? 1 - i / 19 : i / 19));
+    return `linear-gradient(to right, ${stops.join(", ")})`;
+  };
+  const [scaleMin, scaleMax] = colorMode === "global"
+    ? [minV != null ? `${minV.toFixed(2)}%` : "—", maxV != null ? `${maxV.toFixed(2)}%` : "—"]
+    : [maxAbsInv ? `-${maxAbsInv.toFixed(2)}%` : "—", maxAbsInv ? `+${maxAbsInv.toFixed(2)}%` : "—"];
 
-  // ── Style tokens ──────────────────────────────────────────────────────────
-  const tok = {
-    bg: "#07090F",
-    sidebar: "#0C0D18",
-    border: "rgba(255,255,255,0.07)",
-    accent: "#D4723C",
-    accentBlue: "#334C65",
-    text: "#FFFFFF",
-    muted: "#FFFFFF",
-    subtle: "rgba(255,255,255,0.08)",
-    lbl: {
-      fontSize: 10,
-      letterSpacing: "0.12em",
-      color: "#FFFFFF",
-      textTransform: "uppercase",
-      fontWeight: 600,
-      marginBottom: 10,
-      display: "flex",
-      alignItems: "center",
-      gap: 6,
-      fontFamily: '"IBM Plex Mono", monospace',
-    },
-    section: {
-      padding: "18px 20px",
-      borderBottom: "1px solid rgba(255,255,255,0.06)",
-    },
-    sel: {
-      background: "rgba(255,255,255,0.05)",
-      border: "1px solid rgba(255,255,255,0.1)",
-      borderRadius: 7,
-      color: "#E2E2E8",
-      padding: "8px 10px",
-      fontSize: 12,
-      fontFamily: "Inter, -apple-system, sans-serif",
-      outline: "none",
-      cursor: "pointer",
-      width: "100%",
-      appearance: "none",
-      WebkitAppearance: "none",
-    },
-    numIn: {
-      background: "rgba(255,255,255,0.05)",
-      border: "1px solid rgba(255,255,255,0.1)",
-      borderRadius: 7,
-      color: "#E2E2E8",
-      padding: "8px 0",
-      fontSize: 13,
-      textAlign: "center",
-      fontFamily: '"IBM Plex Mono", monospace',
-      outline: "none",
-      width: 68,
-    },
-    btn: {
-      background: "rgba(255,255,255,0.06)",
-      border: "1px solid rgba(255,255,255,0.12)",
-      borderRadius: 8,
-      color: "#E2E2E8",
-      padding: "10px 14px",
-      fontSize: 12,
-      cursor: "pointer",
-      fontFamily: "Inter, -apple-system, sans-serif",
-      fontWeight: 500,
-      width: "100%",
-      textAlign: "center",
-      letterSpacing: "0.03em",
-      transition: "background 0.2s, border-color 0.2s",
-    },
-    btnPrimary: {
-      background: "#FFFFFF",
-      border: "none",
-      borderRadius: 8,
-      color: "#07090F",
-      padding: "11px 16px",
-      fontSize: 11,
-      cursor: "pointer",
-      fontFamily: "Inter, -apple-system, sans-serif",
-      fontWeight: 700,
-      letterSpacing: "0.08em",
-      width: "100%",
-      transition: "opacity 0.2s",
-    },
-    mutedSpan: { fontSize: 11, color: "#FFFFFF", lineHeight: 1.55, fontFamily: "Inter, -apple-system, sans-serif" },
-    footerSpan: { fontSize: 11, color: "rgba(255,255,255,0.35)", lineHeight: 1.55, fontFamily: "Inter, -apple-system, sans-serif" },
-    tTrack: (on) => ({
-      width: 34,
-      height: 20,
-      borderRadius: 10,
-      background: on ? "rgba(212,114,60,0.9)" : "rgba(255,255,255,0.12)",
-      position: "relative",
-      transition: "background 0.22s",
-      flexShrink: 0,
-    }),
-    tThumb: (on) => ({
-      position: "absolute",
-      top: 2,
-      left: on ? 16 : 2,
-      width: 16,
-      height: 16,
-      borderRadius: "50%",
-      background: on ? "#fff" : "rgba(255,255,255,0.45)",
-      transition: "left 0.22s cubic-bezier(.4,0,.2,1)",
-    }),
+  const groups = {
+    range: (
+      <>
+        <Group title="View mode">
+          <Segmented label="View mode" options={[["2d", "2D heatmap"], ["3d", "3D surface"]]} value={viewMode} onChange={setViewMode} />
+        </Group>
+        <Group title="Coloring mode">
+          <Segmented label="Coloring mode" options={[["global", "Global yield"], ["inversion", "Inversion"]]} value={colorMode} onChange={setColorMode} />
+          <p className="hint">
+            {colorMode === "global"
+              ? "Colors represent absolute yield values."
+              : "Colors represent the yield spread relative to the longest available maturity (curve inversion)."}
+          </p>
+        </Group>
+        <Group title="Date range">
+          <Slider
+            range
+            min={2000}
+            max={maxDataYear}
+            value={[startYear, Math.min(endYear, maxDataYear)]}
+            onChange={(val) => { setStartYear(val[0]); setEndYear(val[1]); }}
+            ariaLabelForHandle={["First year", "Last year"]}
+          />
+          <div className="ends"><span>{startYear}</span><span>{endYear}</span></div>
+        </Group>
+        <Group title="Maturity range">
+          <Slider
+            range
+            min={1}
+            max={30}
+            value={[matMin, matMax]}
+            onChange={(val) => { setMatMin(val[0]); setMatMax(val[1]); }}
+            ariaLabelForHandle={["Shortest maturity", "Longest maturity"]}
+          />
+          <div className="ends"><span>{matMin}Y</span><span>{matMax}Y</span></div>
+        </Group>
+      </>
+    ),
+    palette: (
+      <Group title="Color palette">
+        <div className="scale">
+          <div className="scale-bar" style={{ background: gradient(palette) }} />
+          <div className="ends">
+            <span>{scaleMin}</span>
+            <span className="scale-name">{colorMode === "global" ? "Yield" : "Spread"}</span>
+            <span>{scaleMax}</span>
+          </div>
+        </div>
+        <Segmented label="Palette family" options={PALETTE_GROUPS.map((g) => [g, g])} value={paletteGroup} onChange={setPaletteGroup} />
+        <div className="palettes">
+          {PALETTE_KEYS.filter((k) => PALETTES[k].group === paletteGroup).map((k) => (
+            <button key={k} type="button" className="palette" aria-pressed={palette === k} onClick={() => setPalette(k)}>
+              <span className="palette-bar" style={{ background: gradient(k) }} />
+              <span className="palette-name">{PALETTES[k].label}</span>
+            </button>
+          ))}
+        </div>
+      </Group>
+    ),
+    display: (
+      <Group title="Display">
+        <Switch checked={invertColors} onChange={setInvertColors}>Invert colors</Switch>
+        <Switch checked={showLabels} onChange={setShowLabels}>Axis labels</Switch>
+        <Switch checked={showGrid && showLabels} onChange={setShowGrid} disabled={!showLabels}>Grid lines</Switch>
+      </Group>
+    ),
+    data: (
+      <Group title="Live data">
+        <p className="hint">
+          Fetches from Deutsche Bundesbank BBSIS (Svensson yield curve, 1–30Y monthly). Falls back to synthetic if CORS/network unavailable.
+        </p>
+        {isMobile && <p className="meta">{dataSource}</p>}
+        {errMsg && <p className="hint warn" role="alert">{errMsg}</p>}
+        {loading && <div className="progress" aria-hidden="true"><div style={{ width: `${progress}%` }} /></div>}
+        <button type="button" className="btn btn-sm btn-primary btn-block" onClick={handleFetch} disabled={loading}>
+          {loading ? `Loading… ${progress}%` : "Fetch live data"}
+        </button>
+      </Group>
+    ),
+    export: (
+      <Group title="Export">
+        <button type="button" className="btn btn-sm btn-solid btn-block" onClick={() => setShowPopup(true)}>
+          <DownloadIcon size={16} /> Export PNG
+        </button>
+        <button type="button" className="btn btn-sm btn-block" onClick={executeExportCSV}>
+          <DownloadIcon size={16} /> Export CSV data (matrix)
+        </button>
+      </Group>
+    ),
   };
 
+  const axis = (title) => ({
+    showgrid: showGrid,
+    showticklabels: showLabels,
+    color: color.ink.muted,
+    gridcolor: LINE_3D,
+    zerolinecolor: LINE_3D,
+    title: { text: showLabels ? title : "", font: { family: FONT, color: color.ink.muted } },
+    tickfont: { family: FONT, size: 11 },
+  });
+
   return (
-    <>
-      {/* Google Fonts */}
-      <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap');
+    <div className="app">
+      <Nav title="Interactive Yield Curve App" siteUrl={SITE_URL} repoUrl={REPO_URL}>
+        <p className="meta source">{dataSource}</p>
+      </Nav>
 
-        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { height: 100%; overscroll-behavior: none; }
-        body { background: #07090F; -webkit-text-size-adjust: 100%; }
-
-        .yc-wrap {
-          display: flex;
-          height: 100dvh;
-          width: 100vw;
-          background: #07090F;
-          color: #E2E2E8;
-          font-family: Inter, -apple-system, sans-serif;
-          overflow: hidden;
-          flex-direction: row;
-          position: relative;
-        }
-
-        .yc-sidebar { scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.1) transparent; }
-        .yc-sidebar::-webkit-scrollbar { width: 4px; }
-        .yc-sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
-
-        input[type=number]::-webkit-inner-spin-button,
-        input[type=number]::-webkit-outer-spin-button { opacity: 1; filter: invert(0.7); }
-
-        .toggle-row { display:flex; align-items:center; justify-content:space-between; cursor:pointer; user-select:none; padding: 3px 0; }
-        .toggle-row + .toggle-row { margin-top: 10px; }
-        .primary-btn:hover { opacity: 0.88; }
-        .fetch-btn:hover { background: rgba(255,255,255,0.1) !important; border-color: rgba(255,255,255,0.18) !important; }
-
-        /* ── Mobile bottom sheet (hidden on desktop) ── */
-        .mob-bottom-sheet { display: none; }
-
-        @media (max-width: 767px) {
-          .yc-wrap { flex-direction: column; }
-          .yc-sidebar { display: none !important; }
-
-          .yc-main {
-            flex: 1 !important;
-            min-height: 0 !important;
-            padding: 70px 10px 8px !important;
-            overflow: hidden !important;
-          }
-          .yc-main canvas { width: 100% !important; height: 100% !important; }
-
-          /* Bottom sheet */
-          .mob-bottom-sheet {
-            display: flex;
-            flex-direction: column;
-            flex-shrink: 0;
-            height: calc(50dvh + env(safe-area-inset-bottom));
-            background: #0C0D18;
-            border-top: 1px solid rgba(255,255,255,0.08);
-            overflow: hidden;
-          }
-
-          /* Tab bar */
-          .mob-tab-bar {
-            display: flex;
-            flex-shrink: 0;
-            height: 40px;
-            border-bottom: 1px solid rgba(255,255,255,0.07);
-            overflow-x: auto;
-            scrollbar-width: none;
-          }
-          .mob-tab-bar::-webkit-scrollbar { display: none; }
-          .mob-tab {
-            flex: 1;
-            min-width: 56px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 10px;
-            font-weight: 600;
-            font-family: Inter, sans-serif;
-            letter-spacing: 0.05em;
-            color: rgba(255,255,255,0.35);
-            cursor: pointer;
-            border: none;
-            background: transparent;
-            border-bottom: 2px solid transparent;
-            transition: color 0.15s, border-color 0.15s;
-            white-space: nowrap;
-            padding: 0 8px;
-            -webkit-tap-highlight-color: transparent;
-          }
-          .mob-tab.active { color: #fff; border-bottom-color: #D4723C; }
-
-          /* Panel */
-          .mob-panel {
-            flex: 1;
-            overflow-y: auto;
-            overflow-x: hidden;
-            padding: 12px 14px calc(20px + env(safe-area-inset-bottom));
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-          }
-          .mob-panel::-webkit-scrollbar { display: none; }
-
-          /* Palette swatch horizontal strip */
-          .mob-palette-strip {
-            display: flex;
-            gap: 7px;
-            overflow-x: auto;
-            scrollbar-width: none;
-            padding-bottom: 2px;
-            -webkit-overflow-scrolling: touch;
-          }
-          .mob-palette-strip::-webkit-scrollbar { display: none; }
-          .mob-swatch {
-            flex-shrink: 0;
-            width: 76px;
-            cursor: pointer;
-            border-radius: 7px;
-            overflow: hidden;
-            border: 1px solid rgba(255,255,255,0.07);
-            transition: border-color 0.15s;
-            -webkit-tap-highlight-color: transparent;
-          }
-          .mob-swatch.active { border-color: rgba(255,255,255,0.4); box-shadow: 0 0 0 1px rgba(255,255,255,0.12); }
-          .mob-swatch-bar { height: 26px; width: 100%; }
-          .mob-swatch-lbl {
-            font-size: 9px;
-            font-family: "IBM Plex Mono", monospace;
-            color: rgba(255,255,255,0.35);
-            padding: 3px 5px;
-            background: rgba(255,255,255,0.02);
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-          }
-          .mob-swatch.active .mob-swatch-lbl { color: rgba(255,255,255,0.85); background: rgba(255,255,255,0.05); }
-
-          .yc-navbar { left: 16px !important; }
-          .navbar-title { font-size: 12px !important; }
-          .source-badge { display: none !important; }
-        }
-
-        /* ── Popup ── */
-        .popup-overlay {
-          position: fixed; inset: 0; z-index: 300;
-          display: flex; align-items: center; justify-content: center;
-          background: rgba(0,0,0,0.6);
-          backdrop-filter: blur(12px);
-          animation: fadeIn 0.2s ease;
-          padding: 20px;
-        }
-        .popup-card {
-          background: rgba(12,13,24,0.98);
-          border: 1px solid rgba(255,255,255,0.14);
-          border-radius: 20px;
-          padding: 28px;
-          width: 340px;
-          max-width: 100%;
-          box-shadow: 0 24px 64px rgba(0,0,0,0.7);
-          backdrop-filter: blur(40px);
-          animation: slideUp 0.25s cubic-bezier(0.16,1,0.3,1);
-        }
-        @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
-        @keyframes slideUp { from { opacity:0; transform:translateY(12px) scale(0.97); } to { opacity:1; transform:translateY(0) scale(1); } }
-
-        .tooltip-card {
-          position: fixed;
-          background: rgba(10,11,20,0.97);
-          border: 1px solid rgba(255,255,255,0.13);
-          border-radius: 12px;
-          padding: 10px 14px;
-          pointer-events: none;
-          z-index: 200;
-          backdrop-filter: blur(20px);
-          box-shadow: 0 8px 28px rgba(0,0,0,0.55);
-        }
-
-        .progress-bar-wrap {
-          height: 3px; background: rgba(255,255,255,0.08);
-          border-radius: 2px; overflow: hidden; margin-bottom: 8px;
-        }
-        .progress-bar-fill {
-          height: 100%;
-          background: linear-gradient(90deg, #334C65, #D4723C);
-          border-radius: 2px; transition: width 0.3s ease;
-        }
-        .color-bar { height: 10px; border-radius: 5px; margin-top: 10px; border: 1px solid rgba(255,255,255,0.06); }
-        .range-labels { display: flex; justify-content: space-between; margin-top: 5px; }
-        .source-badge {
-          font-size: 10px; font-family: "IBM Plex Mono", monospace;
-          color: rgba(255,255,255,0.5); letter-spacing: 0.04em;
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px;
-        }
-      `}</style>
-
-      <div className="yc-wrap">
-        {/* ── Pill Navbar ───────────────────────────────────────────────── */}
-        <div
-          className="yc-navbar"
-          style={{
-            position: "absolute",
-            top: 14,
-            left: isMobile ? 16 : 316,
-            right: 16,
-            height: 46,
-            borderRadius: 23,
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(255,255,255,0.09)",
-            boxShadow: "0 4px 28px rgba(0,0,0,0.35)",
-            backdropFilter: "blur(28px)",
-            WebkitBackdropFilter: "blur(28px)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "0 20px",
-            zIndex: 100,
-          }}
-        >
-          <a
-            href="https://julianhilgemann.com/start/?utm_source=github&utm_medium=referral&utm_campaign=heatmapp&utm_content=app"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ display: "flex", alignItems: "center", flexShrink: 0 }}
-          >
-            <svg style={{ height: 22, width: "auto" }} viewBox="-16 -16 528.05 528.05" xmlns="http://www.w3.org/2000/svg">
-              <circle cx="248.02" cy="248.02" r="240.02" fill="none" stroke="#fff" strokeMiterlimit="10" strokeWidth="24" />
-              <polygon points="414.8 247.47 410.09 270.25 367.27 271.43 339.39 386.13 294.21 385.74 323.68 270.65 258.47 270.65 264.75 247.87 329.57 247.08 365.31 110 410.09 109.6 373.95 247.47 414.8 247.47" fill="#fff" />
-              <path d="M196.7,262s-16-1-41.88.54c-55.68,3.24-70.22,41-71,63.83-2.4,69.53,84,63.73,109.2-14.34,11.07-34.27,45.19-175.44,46.2-177-36.09-.3-112.1-.45-112.1-.45s2.66-10.16,6.49-23.61l155.25-.25c-.2,1.05-25,106.7-47.43,183.68C215,385.08,146.67,399.39,125,398.4c-34.13-1.54-62.45-27.88-62.45-72.27C62.51,290,92.36,245.7,155.6,246l44.88-.2Z" transform="translate(-1.71 -1.87)" fill="#fff" />
-            </svg>
-          </a>
-
-          <span style={{ fontSize: 14, fontWeight: 700, color: "#fff", letterSpacing: "0.02em", fontFamily: "Inter, sans-serif" }}>
-            Interactive Yield Curve App
-          </span>
-
-          <div className="source-badge">{dataSource}</div>
-        </div>
-
-        {/* ── Sidebar ───────────────────────────────────────────────────── */}
-        <div
-          className="yc-sidebar"
-          style={{
-            width: 300,
-            flexShrink: 0,
-            background: tok.sidebar,
-            borderRight: `1px solid ${tok.border}`,
-            display: "flex",
-            flexDirection: "column",
-            overflowY: "auto",
-            paddingTop: 74,
-          }}
-        >
-
-          {/* View Mode (2D/3D) */}
-          <div style={tok.section} className="mob-section">
-            <div style={tok.lbl}>View Mode</div>
-            <div style={{ display: "flex", gap: 6, padding: "0 0 10px" }}>
-              <button
-                style={{
-                  flex: 1,
-                  background: viewMode === "2d" ? "rgba(255,255,255,0.12)" : "transparent",
-                  border: "1px solid",
-                  borderColor: viewMode === "2d" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                  borderRadius: 6,
-                  color: viewMode === "2d" ? "#fff" : "rgba(255,255,255,0.35)",
-                  padding: "6px 0",
-                  fontSize: 11,
-                  fontWeight: viewMode === "2d" ? 600 : 400,
-                  cursor: "pointer",
-                  letterSpacing: "0.02em",
-                  fontFamily: "Inter, sans-serif",
-                  transition: "all 0.15s",
-                }}
-                onClick={() => setViewMode("2d")}
-              >
-                2D Heatmap
-              </button>
-              <button
-                style={{
-                  flex: 1,
-                  background: viewMode === "3d" ? "rgba(255,255,255,0.12)" : "transparent",
-                  border: "1px solid",
-                  borderColor: viewMode === "3d" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                  borderRadius: 6,
-                  color: viewMode === "3d" ? "#fff" : "rgba(255,255,255,0.35)",
-                  padding: "6px 0",
-                  fontSize: 11,
-                  fontWeight: viewMode === "3d" ? 600 : 400,
-                  cursor: "pointer",
-                  letterSpacing: "0.02em",
-                  fontFamily: "Inter, sans-serif",
-                  transition: "all 0.15s",
-                }}
-                onClick={() => setViewMode("3d")}
-              >
-                3D Surface
-              </button>
-            </div>
-            <p style={{ ...tok.mutedSpan, fontSize: 10, opacity: 0.6, lineHeight: 1.4 }}>
-              Toggle between a flat heatmap and an interactive 3D spatial plot.
-            </p>
-          </div>
-
-          {/* Coloring Mode */}
-          <div style={tok.section} className="mob-section">
-            <div style={tok.lbl}>Coloring Mode</div>
-            <div style={{ display: "flex", gap: 6, padding: "0 0 10px" }}>
-              <button
-                style={{
-                  flex: 1,
-                  background: colorMode === "global" ? "rgba(255,255,255,0.12)" : "transparent",
-                  border: "1px solid",
-                  borderColor: colorMode === "global" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                  borderRadius: 6,
-                  color: colorMode === "global" ? "#fff" : "rgba(255,255,255,0.35)",
-                  padding: "6px 0",
-                  fontSize: 11,
-                  fontWeight: colorMode === "global" ? 600 : 400,
-                  cursor: "pointer",
-                  letterSpacing: "0.02em",
-                  fontFamily: "Inter, sans-serif",
-                  transition: "all 0.15s",
-                }}
-                onClick={() => setColorMode("global")}
-              >
-                Global Yield
-              </button>
-              <button
-                style={{
-                  flex: 1,
-                  background: colorMode === "inversion" ? "rgba(255,255,255,0.12)" : "transparent",
-                  border: "1px solid",
-                  borderColor: colorMode === "inversion" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                  borderRadius: 6,
-                  color: colorMode === "inversion" ? "#fff" : "rgba(255,255,255,0.35)",
-                  padding: "6px 0",
-                  fontSize: 11,
-                  fontWeight: colorMode === "inversion" ? 600 : 400,
-                  cursor: "pointer",
-                  letterSpacing: "0.02em",
-                  fontFamily: "Inter, sans-serif",
-                  transition: "all 0.15s",
-                }}
-                onClick={() => setColorMode("inversion")}
-              >
-                Inversion
-              </button>
-            </div>
-            <p style={{ ...tok.mutedSpan, fontSize: 10, opacity: 0.6, lineHeight: 1.4 }}>
-              {colorMode === "global"
-                ? "Colors represent absolute yield values."
-                : "Colors represent the yield spread relative to the longest available maturity (curve inversion)."}
-            </p>
-          </div>
-
-          {/* Date Range */}
-          <div style={tok.section} className="mob-section">
-            <div style={tok.lbl}>Date Range</div>
-            <div style={{ padding: "0 8px 10px" }}>
-              <Slider
-                range
-                min={2000}
-                max={maxDataYear}
-                value={[startYear, Math.min(endYear, maxDataYear)]}
-                onChange={(val) => { setStartYear(val[0]); setEndYear(val[1]); }}
-                styles={{
-                  track: { backgroundColor: '#D4723C' },
-                  handle: { borderColor: '#D4723C', backgroundColor: '#FFF', opacity: 1 },
-                  rail: { backgroundColor: 'rgba(255,255,255,0.1)' }
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#FFF", fontFamily: '"IBM Plex Mono", monospace' }}>
-              <span>{startYear}</span>
-              <span>{endYear}</span>
-            </div>
-          </div>
-
-          {/* Maturity */}
-          <div style={tok.section} className="mob-section">
-            <div style={tok.lbl}>Maturity Range</div>
-            <div style={{ padding: "0 8px 10px" }}>
-              <Slider
-                range
-                min={1}
-                max={30}
-                value={[matMin, matMax]}
-                onChange={(val) => { setMatMin(val[0]); setMatMax(val[1]); }}
-                styles={{
-                  track: { backgroundColor: '#D4723C' },
-                  handle: { borderColor: '#D4723C', backgroundColor: '#FFF', opacity: 1 },
-                  rail: { backgroundColor: 'rgba(255,255,255,0.1)' }
-                }}
-              />
-            </div>
-            <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#FFF", fontFamily: '"IBM Plex Mono", monospace' }}>
-              <span>{matMin}Y</span>
-              <span>{matMax}Y</span>
-            </div>
-          </div>
-
-          {/* Palette */}
-          <div style={tok.section} className="mob-section">
-            <div style={tok.lbl}>Color Palette</div>
-            {/* Group tabs */}
-            <div style={{ display: "flex", gap: 4, marginBottom: 10 }}>
-              {PALETTE_GROUPS.map((g) => (
-                <button
-                  key={g}
-                  style={{
-                    flex: 1,
-                    background: paletteGroup === g ? "rgba(255,255,255,0.12)" : "transparent",
-                    border: "1px solid",
-                    borderColor: paletteGroup === g ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                    borderRadius: 6,
-                    color: paletteGroup === g ? "#fff" : "rgba(255,255,255,0.35)",
-                    padding: "5px 0",
-                    fontSize: 10,
-                    fontWeight: paletteGroup === g ? 600 : 400,
-                    cursor: "pointer",
-                    letterSpacing: "0.05em",
-                    fontFamily: "Inter, sans-serif",
-                    transition: "all 0.15s",
-                  }}
-                  onClick={() => setPaletteGroup(g)}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
-            {/* Swatches grid */}
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-              {PALETTE_KEYS.filter((k) => PALETTES[k].group === paletteGroup).map((k) => {
-                const fn = PALETTES[k].fn;
-                const stops = Array.from({ length: 20 }, (_, i) => fn(invertColors ? 1 - i / 19 : i / 19)).join(", ");
-                const grad = `linear-gradient(to right, ${stops})`;
-                const isActive = palette === k;
-                return (
-                  <div
-                    key={k}
-                    onClick={() => setPalette(k)}
-                    style={{
-                      cursor: "pointer",
-                      borderRadius: 7,
-                      overflow: "hidden",
-                      border: `1px solid ${isActive ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.06)"}`,
-                      boxShadow: isActive ? "0 0 0 1px rgba(255,255,255,0.12)" : "none",
-                      transition: "border-color 0.15s",
-                    }}
-                  >
-                    <div style={{ background: grad, height: 24, width: "100%" }} />
-                    <div style={{
-                      padding: "3px 8px",
-                      fontSize: 10,
-                      fontFamily: '"IBM Plex Mono", monospace',
-                      color: isActive ? "rgba(255,255,255,0.8)" : "rgba(255,255,255,0.35)",
-                      background: isActive ? "rgba(255,255,255,0.06)" : "rgba(255,255,255,0.02)",
-                      letterSpacing: "0.04em",
-                    }}>
-                      {PALETTES[k].label}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {/* Selected range display */}
-            <div className="range-labels" style={{ marginTop: 10 }}>
-              <span style={{ ...tok.mutedSpan, flexShrink: 0 }}>{colorMode === "global" ? (minV != null ? `${minV.toFixed(2)}%` : "—") : (maxAbsInv ? `-${maxAbsInv.toFixed(2)}%` : "—")}</span>
-              <span style={{ ...tok.mutedSpan, fontFamily: '"IBM Plex Mono", monospace', fontSize: 10, textAlign: "center", width: "100%" }}>{colorMode === "global" ? "yield %" : "inversion spread"}</span>
-              <span style={{ ...tok.mutedSpan, flexShrink: 0 }}>{colorMode === "global" ? (maxV != null ? `${maxV.toFixed(2)}%` : "—") : (maxAbsInv ? `+${maxAbsInv.toFixed(2)}%` : "—")}</span>
-            </div>
-          </div>
-
-          {/* Display Options */}
-          <div style={tok.section} className="mob-section">
-            <div style={tok.lbl}>Display</div>
-            <div
-              className="toggle-row"
-              onClick={() => setInvertColors((v) => !v)}
-            >
-              <span style={{ fontSize: 12, color: "rgba(255,255,255,0.8)", fontWeight: 500 }}>Invert Colors</span>
-              <div style={tok.tTrack(invertColors)}>
-                <div style={tok.tThumb(invertColors)} />
-              </div>
-            </div>
-            <div
-              className="toggle-row"
-              onClick={() => setShowLabels((v) => !v)}
-            >
-              <span style={{ fontSize: 12, color: "rgba(255,255,255,0.8)", fontWeight: 500 }}>Axis Labels</span>
-              <div style={tok.tTrack(showLabels)}>
-                <div style={tok.tThumb(showLabels)} />
-              </div>
-            </div>
-            <div
-              className="toggle-row"
-              onClick={() => { if (showLabels) setShowGrid((v) => !v); }}
-              style={{ opacity: showLabels ? 1 : 0.4, pointerEvents: showLabels ? "auto" : "none" }}
-            >
-              <span style={{ fontSize: 12, color: "rgba(255,255,255,0.8)", fontWeight: 500 }}>Grid Lines</span>
-              <div style={tok.tTrack(showGrid && showLabels)}>
-                <div style={tok.tThumb(showGrid && showLabels)} />
-              </div>
-            </div>
-          </div>
-
-          {/* Live Data Fetch */}
-          <div style={tok.section} className="mob-section">
-            <div style={tok.lbl}>Live Data</div>
-            <p style={{ ...tok.mutedSpan, marginBottom: 12 }}>
-              Fetches from Deutsche Bundesbank BBSIS (Svensson yield curve, 1–30Y monthly). Falls back to synthetic if CORS/network unavailable.
-            </p>
-            {errMsg && (
-              <div style={{ ...tok.mutedSpan, color: "#F97316", marginBottom: 10 }}>{errMsg}</div>
-            )}
-            {loading && (
-              <div style={{ marginBottom: 10 }}>
-                <div className="progress-bar-wrap">
-                  <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-                </div>
-                <span style={tok.mutedSpan}>Fetching maturities…</span>
-              </div>
-            )}
-            <button
-              className="fetch-btn"
-              style={tok.btn}
-              onClick={handleFetch}
-              disabled={loading}
-            >
-              {loading ? `Loading… ${progress}%` : "↓  Fetch Live Data"}
-            </button>
-          </div>
-
-          {/* Export */}
-          <div style={{ ...tok.section, borderBottom: "none" }} className="mob-section">
-            <div style={tok.lbl}>Export</div>
-            <p style={{ ...tok.mutedSpan, marginBottom: 12 }}>Download chart or data</p>
-            <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>
-              <button
-                className="primary-btn"
-                style={{ ...tok.btnPrimary, width: "100%" }}
-                onClick={() => setShowPopup(true)}
-              >
-                ↓  EXPORT PNG
-              </button>
-              <span
-                style={{ ...tok.mutedSpan, fontSize: 13, textDecoration: "underline", cursor: "pointer", opacity: 0.8 }}
-                onClick={executeExportCSV}
-              >
-                Export CSV Data (Matrix)
-              </span>
-            </div>
-          </div>
-
-          {/* Footer */}
-          <div
-            className="sidebar-footer"
-            style={{
-              marginTop: "auto",
-              padding: "20px",
-              textAlign: "center",
-              display: "flex",
-              flexDirection: "column",
-              gap: 6,
-              alignItems: "center",
-              borderTop: "1px solid rgba(255,255,255,0.05)",
-            }}
-          >
-            <span style={tok.footerSpan}>Made with ❤️ by Julian Hilgemann</span>
-            <a
-              href="https://julianhilgemann.com/start/?utm_source=github&utm_medium=referral&utm_campaign=heatmapp&utm_content=app"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ ...tok.footerSpan, color: "rgba(255,255,255,0.3)", textDecoration: "none" }}
-            >
-              julianhilgemann.com
-            </a>
-          </div>
-        </div>
-
-        {/* ── Main Canvas / 3D Plot ─────────────────────────────────────── */}
-        <div
-          ref={containerRef}
-          className="yc-main"
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            padding: "76px 16px 16px",
-            overflow: "hidden",
-            background: "#05050A",
-            position: "relative",
-          }}
-        >
-          {viewMode === "2d" ? (
-            <canvas
-              ref={canvasRef}
-              style={{
-                borderRadius: 10,
-                border: "1px solid rgba(255,255,255,0.07)",
-                cursor: "crosshair",
-                display: "block",
-              }}
-              onMouseMove={handleMouseMove}
-              onMouseLeave={() => setTooltip(null)}
+      {/* ── Controls ──────────────────────────────────────────────────── */}
+      <aside className="controls panel" aria-label="Chart settings">
+        {isMobile && (
+          <div className="tabs">
+            <Segmented
+              label="Settings"
+              options={[["palette", "Palette"], ["range", "Range"], ["display", "View"], ["data", "Data"], ["export", "Export"]]}
+              value={mobTab}
+              onChange={setMobTab}
             />
-          ) : (
-            <div style={{ flex: 1, borderRadius: 10, overflow: "hidden", border: "1px solid rgba(255,255,255,0.07)" }}>
-              {plotlyData ? (
-                <Plot
-                  data={plotlyData}
-                  layout={{
-                    autosize: true,
-                    margin: { l: 0, r: 0, b: 0, t: 0, pad: 0 },
-                    paper_bgcolor: "#05050A",
-                    plot_bgcolor: "#05050A",
-                    scene: {
-                      xaxis: {
-                        showgrid: showGrid,
-                        showticklabels: showLabels,
-                        color: "rgba(255,255,255,0.45)",
-                        gridcolor: "rgba(255,255,255,0.08)",
-                        zerolinecolor: "rgba(255,255,255,0.08)",
-                        title: { text: showLabels ? "Date" : "", font: { color: "rgba(255,255,255,0.6)" } },
-                        tickfont: { family: '"IBM Plex Mono", monospace', size: 10 }
-                      },
-                      yaxis: {
-                        showgrid: showGrid,
-                        showticklabels: showLabels,
-                        color: "rgba(255,255,255,0.45)",
-                        gridcolor: "rgba(255,255,255,0.08)",
-                        zerolinecolor: "rgba(255,255,255,0.08)",
-                        title: { text: showLabels ? "Maturity" : "", font: { color: "rgba(255,255,255,0.6)" } },
-                        tickfont: { family: '"IBM Plex Mono", monospace', size: 10 }
-                      },
-                      zaxis: {
-                        showgrid: showGrid,
-                        showticklabels: showLabels,
-                        color: "rgba(255,255,255,0.45)",
-                        gridcolor: "rgba(255,255,255,0.08)",
-                        zerolinecolor: "rgba(255,255,255,0.08)",
-                        title: { text: showLabels ? (colorMode === "global" ? "Yield %" : "Spread %") : "", font: { color: "rgba(255,255,255,0.6)" } },
-                        tickfont: { family: '"IBM Plex Mono", monospace', size: 10 }
-                      },
-                      camera: {
-                        eye: { x: 1.5, y: -1.5, z: 1.0 }
-                      }
-                    }
-                  }}
-                  useResizeHandler={true}
-                  style={{ width: "100%", height: "100%" }}
-                  config={{ responsive: true, displayModeBar: false, scrollZoom: true }}
-                />
-              ) : (
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "#fff" }}>
-                  Rendering 3D...
-                </div>
-              )}
-            </div>
+          </div>
+        )}
+        <div className="controls-scroll">
+          {isMobile ? groups[mobTab] : <>{groups.range}{groups.palette}{groups.display}{groups.data}{groups.export}</>}
+          <Credit siteUrl={SITE_URL} />
+        </div>
+      </aside>
+
+      {/* ── Chart ─────────────────────────────────────────────────────── */}
+      <main className="figure" ref={containerRef}>
+        {viewMode === "2d" ? (
+          <canvas
+            ref={canvasRef}
+            role="img"
+            aria-label="Heatmap of German government bond yields by month and maturity"
+            onMouseMove={handleMouseMove}
+            onMouseLeave={() => setTooltip(null)}
+          />
+        ) : plotlyData ? (
+          <Plot
+            data={plotlyData}
+            layout={{
+              autosize: true,
+              margin: { l: 0, r: 0, b: 0, t: 0, pad: 0 },
+              paper_bgcolor: color.surface,
+              plot_bgcolor: color.surface,
+              font: { family: FONT },
+              scene: {
+                xaxis: axis("Date"),
+                yaxis: axis("Maturity"),
+                zaxis: axis(colorMode === "global" ? "Yield %" : "Spread %"),
+                camera: { eye: { x: 1.5, y: -1.5, z: 1.0 } },
+              },
+            }}
+            useResizeHandler={true}
+            className="plot"
+            config={{ responsive: true, displayModeBar: false, scrollZoom: true }}
+          />
+        ) : (
+          <p className="figure-wait">Rendering 3D…</p>
+        )}
+      </main>
+
+      {/* ── Tooltip ───────────────────────────────────────────────────── */}
+      {viewMode === "2d" && tooltip && (
+        <div
+          className="tooltip"
+          role="tooltip"
+          style={{
+            left: Math.min(tooltip.x + 14, window.innerWidth - 180),
+            top: Math.max(40, Math.min(tooltip.y - 30, window.innerHeight - 120)),
+          }}
+        >
+          <p className="meta"><span>{tooltip.date}</span><span className="meta-sep" aria-hidden="true" /><span>{tooltip.mat}Y</span></p>
+          <p className="stat-value">{tooltip.value.toFixed(2)}%</p>
+          {colorMode === "inversion" && tooltip.spread !== undefined && (
+            <p className={`spread ${tooltip.spread > 0 ? "is-inverted" : ""}`}>
+              Spread {tooltip.spread > 0 ? "+" : ""}{tooltip.spread.toFixed(2)}%
+            </p>
           )}
         </div>
+      )}
 
-        {/* ── Tooltip ───────────────────────────────────────────────────── */}
-        {viewMode === "2d" && tooltip && (
-          <div
-            className="tooltip-card"
-            style={{
-              left: Math.min(tooltip.x + 14, window.innerWidth - 160),
-              top: Math.max(40, Math.min(tooltip.y - 30, window.innerHeight - 100)),
-            }}
+      {/* ── Export dialog ─────────────────────────────────────────────── */}
+      {showPopup && (
+        <Dialog
+          title={exporting ? "Exporting…" : "Support my work"}
+          copy={exporting
+            ? "Calculating 14.7M pixels, this may take a few seconds."
+            : "If this tool has been useful for your research or work, consider buying me a coffee to support continued development!"}
+          onClose={closePopup}
+        >
+          <button type="button" className="btn" onClick={executeExport} disabled={exporting}>Just download</button>
+          <a
+            className="btn btn-solid"
+            href="https://buymeacoffee.com/julianhilgemann"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-disabled={exporting}
+            onClick={() => !exporting && executeExport()}
           >
-            <div style={{ ...tok.mutedSpan, fontSize: 10, fontFamily: '"IBM Plex Mono", monospace', marginBottom: 5 }}>
-              {tooltip.date} · {tooltip.mat}Y maturity
-            </div>
-            <div
-              style={{
-                fontSize: 22,
-                fontWeight: 600,
-                color: "#fff",
-                fontFamily: '"IBM Plex Mono", monospace',
-                letterSpacing: "-0.02em",
-                lineHeight: 1.1,
-              }}
-            >
-              {tooltip.value.toFixed(2)}
-              <span style={{ fontSize: 13, fontWeight: 400, color: "rgba(255,255,255,0.45)", marginLeft: 2 }}>%</span>
-            </div>
-            {colorMode === "inversion" && tooltip.spread !== undefined && (
-              <div style={{ fontSize: 12, fontWeight: 500, color: tooltip.spread > 0 ? "#F87171" : "#4ADE80", marginTop: 4, fontFamily: '"IBM Plex Mono", monospace' }}>
-                Spread: {tooltip.spread > 0 ? "+" : ""}{tooltip.spread.toFixed(2)}%
-              </div>
-            )}
-            <div style={{ marginTop: 6, height: 3, width: 100, borderRadius: 2, background: colorBarGrad, opacity: 0.7 }} />
-          </div>
-        )}
-
-        {/* ── Export / BuyMeACoffee Popup ───────────────────────────────── */}
-        {showPopup && (
-          <div className="popup-overlay" onClick={() => setShowPopup(false)}>
-            <div className="popup-card" onClick={(e) => e.stopPropagation()}>
-              <div
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 10,
-                  background: "rgba(212,114,60,0.15)",
-                  border: "1px solid rgba(212,114,60,0.3)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: 16,
-                  fontSize: 20,
-                }}
-              >
-                ☕
-              </div>
-              <h3 style={{ margin: "0 0 8px", fontSize: 18, fontWeight: 700, color: "#fff", display: "flex", alignItems: "center", gap: 8 }}>
-                {exporting && (
-                  <div style={{ width: 14, height: 14, border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "#FFF", borderRadius: "50%", animation: "spin 1s linear infinite" }} />
-                )}
-                {exporting ? "Exporting..." : "Support my work"}
-              </h3>
-              <style>{`@keyframes spin { 100% { transform: rotate(360deg); } }`}</style>
-              {exporting ? (
-                <p style={{ margin: "0 0 24px", fontSize: 14, color: "rgba(255,255,255,0.55)", lineHeight: 1.65 }}>
-                  Calculating 14.7M pixels, this may take a few seconds.
-                </p>
-              ) : (
-                <p style={{ margin: "0 0 24px", fontSize: 14, color: "rgba(255,255,255,0.55)", lineHeight: 1.65 }}>
-                  If this tool has been useful for your research or work, consider buying me a coffee to support continued development!
-                </p>
-              )}
-              <div style={{ display: "flex", gap: 10 }}>
-                <button
-                  style={{
-                    flex: 1,
-                    background: "transparent",
-                    border: "1px solid rgba(255,255,255,0.18)",
-                    borderRadius: 10,
-                    padding: "12px 0",
-                    color: "rgba(255,255,255,0.75)",
-                    fontSize: 13,
-                    cursor: exporting ? "not-allowed" : "pointer",
-                    fontFamily: "Inter, sans-serif",
-                    transition: "background 0.2s",
-                    opacity: exporting ? 0.6 : 1,
-                  }}
-                  onClick={executeExport}
-                  disabled={exporting}
-                >
-                  {exporting ? "Wait..." : "Just Download"}
-                </button>
-                <a
-                  href="https://buymeacoffee.com/julianhilgemann"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => !exporting && executeExport()}
-                  style={{
-                    ...{
-                      flex: 1,
-                      background: "#FFDD00",
-                      color: "#000",
-                      borderRadius: 10,
-                      padding: "12px 0",
-                      fontSize: 13,
-                      fontWeight: 700,
-                      cursor: exporting ? "not-allowed" : "pointer",
-                      textDecoration: "none",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                      fontFamily: "Inter, sans-serif",
-                      boxShadow: "0 2px 12px rgba(255,221,0,0.25)",
-                    },
-                    ...(exporting ? { opacity: 0.6 } : {})
-                  }}
-                >
-                  ☕ {exporting ? "Wait..." : "Buy me a coffee"}
-                </a>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── Mobile Bottom Sheet ───────────────────────────────────────── */}
-        <div className="mob-bottom-sheet">
-          {/* Tab bar */}
-          <div className="mob-tab-bar">
-            {["palette", "range", "display", "data", "export"].map((t) => (
-              <button
-                key={t}
-                className={`mob-tab${mobTab === t ? " active" : ""}`}
-                onClick={() => setMobTab(t)}
-              >
-                {t === "palette" ? "PALETTE" : t === "range" ? "RANGE" : t === "display" ? "VIEW" : t === "data" ? "DATA" : "EXPORT"}
-              </button>
-            ))}
-          </div>
-
-          {/* Panel content */}
-          <div className="mob-panel">
-
-            {/* PALETTE tab */}
-            {mobTab === "palette" && (
-              <div>
-                {/* Active Palette Gradient & Range */}
-                <div style={{ marginBottom: 16 }}>
-                  <div
-                    style={{
-                      height: 12,
-                      borderRadius: 4,
-                      background: colorBarGrad,
-                      marginBottom: 6,
-                      border: `1px solid ${tok.border}`,
-                    }}
-                  />
-                  <div className="range-labels">
-                    <span style={{ ...tok.mutedSpan, flexShrink: 0 }}>{colorMode === "global" ? (minV != null ? `${minV.toFixed(2)}%` : "—") : (maxAbsInv ? `-${maxAbsInv.toFixed(2)}%` : "—")}</span>
-                    <span style={{ ...tok.mutedSpan, fontFamily: '"IBM Plex Mono", monospace', fontSize: 10, textAlign: "center", width: "100%" }}>{colorMode === "global" ? "yield %" : "inversion spread"}</span>
-                    <span style={{ ...tok.mutedSpan, flexShrink: 0 }}>{colorMode === "global" ? (maxV != null ? `${maxV.toFixed(2)}%` : "—") : (maxAbsInv ? `+${maxAbsInv.toFixed(2)}%` : "—")}</span>
-                  </div>
-                </div>
-
-                {/* Group tabs */}
-                <div style={{ display: "flex", gap: 5, marginBottom: 12 }}>
-                  {PALETTE_GROUPS.map((g) => (
-                    <button key={g} onClick={() => setPaletteGroup(g)} style={{
-                      flex: 1, padding: "6px 0", borderRadius: 6, cursor: "pointer",
-                      background: paletteGroup === g ? "rgba(255,255,255,0.12)" : "transparent",
-                      border: `1px solid ${paletteGroup === g ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)"}`,
-                      color: paletteGroup === g ? "#fff" : "rgba(255,255,255,0.35)",
-                      fontSize: 10, fontWeight: 600, fontFamily: "Inter, sans-serif",
-                      letterSpacing: "0.05em",
-                    }}>{g}</button>
-                  ))}
-                </div>
-                {/* Swatches */}
-                <div className="mob-palette-strip">
-                  {PALETTE_KEYS.filter((k) => PALETTES[k].group === paletteGroup).map((k) => {
-                    const fn = PALETTES[k].fn;
-                    const stops = Array.from({ length: 16 }, (_, i) => fn(invertColors ? 1 - i / 15 : i / 15)).join(", ");
-                    return (
-                      <div key={k} className={`mob-swatch${palette === k ? " active" : ""}`} onClick={() => setPalette(k)}>
-                        <div className="mob-swatch-bar" style={{ background: `linear-gradient(to right, ${stops})` }} />
-                        <div className="mob-swatch-lbl">{PALETTES[k].label}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
-            {/* RANGE tab */}
-            {mobTab === "range" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-                <div>
-                  <div style={tok.lbl}>View Mode</div>
-                  <div style={{ display: "flex", gap: 6, padding: "0 0 10px" }}>
-                    <button
-                      style={{
-                        flex: 1,
-                        background: viewMode === "2d" ? "rgba(255,255,255,0.12)" : "transparent",
-                        border: "1px solid",
-                        borderColor: viewMode === "2d" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                        borderRadius: 6,
-                        color: viewMode === "2d" ? "#fff" : "rgba(255,255,255,0.35)",
-                        padding: "6px 0",
-                        fontSize: 11,
-                        fontWeight: viewMode === "2d" ? 600 : 400,
-                        cursor: "pointer",
-                        letterSpacing: "0.02em",
-                        fontFamily: "Inter, sans-serif",
-                        transition: "all 0.15s",
-                      }}
-                      onClick={() => setViewMode("2d")}
-                    >
-                      2D Heatmap
-                    </button>
-                    <button
-                      style={{
-                        flex: 1,
-                        background: viewMode === "3d" ? "rgba(255,255,255,0.12)" : "transparent",
-                        border: "1px solid",
-                        borderColor: viewMode === "3d" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                        borderRadius: 6,
-                        color: viewMode === "3d" ? "#fff" : "rgba(255,255,255,0.35)",
-                        padding: "6px 0",
-                        fontSize: 11,
-                        fontWeight: viewMode === "3d" ? 600 : 400,
-                        cursor: "pointer",
-                        letterSpacing: "0.02em",
-                        fontFamily: "Inter, sans-serif",
-                        transition: "all 0.15s",
-                      }}
-                      onClick={() => setViewMode("3d")}
-                    >
-                      3D Surface
-                    </button>
-                  </div>
-                  <p style={{ ...tok.mutedSpan, fontSize: 10, opacity: 0.6, lineHeight: 1.4, marginBottom: 18 }}>
-                    Toggle between a flat heatmap and an interactive 3D spatial plot.
-                  </p>
-                </div>
-                <div>
-                  <div style={tok.lbl}>Coloring Mode</div>
-                  <div style={{ display: "flex", gap: 6, padding: "0 0 10px" }}>
-                    <button
-                      style={{
-                        flex: 1,
-                        background: colorMode === "global" ? "rgba(255,255,255,0.12)" : "transparent",
-                        border: "1px solid",
-                        borderColor: colorMode === "global" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                        borderRadius: 6,
-                        color: colorMode === "global" ? "#fff" : "rgba(255,255,255,0.35)",
-                        padding: "6px 0",
-                        fontSize: 11,
-                        fontWeight: colorMode === "global" ? 600 : 400,
-                        cursor: "pointer",
-                        letterSpacing: "0.02em",
-                        fontFamily: "Inter, sans-serif",
-                        transition: "all 0.15s",
-                      }}
-                      onClick={() => setColorMode("global")}
-                    >
-                      Global Yield
-                    </button>
-                    <button
-                      style={{
-                        flex: 1,
-                        background: colorMode === "inversion" ? "rgba(255,255,255,0.12)" : "transparent",
-                        border: "1px solid",
-                        borderColor: colorMode === "inversion" ? "rgba(255,255,255,0.2)" : "rgba(255,255,255,0.07)",
-                        borderRadius: 6,
-                        color: colorMode === "inversion" ? "#fff" : "rgba(255,255,255,0.35)",
-                        padding: "6px 0",
-                        fontSize: 11,
-                        fontWeight: colorMode === "inversion" ? 600 : 400,
-                        cursor: "pointer",
-                        letterSpacing: "0.02em",
-                        fontFamily: "Inter, sans-serif",
-                        transition: "all 0.15s",
-                      }}
-                      onClick={() => setColorMode("inversion")}
-                    >
-                      Inversion
-                    </button>
-                  </div>
-                  <p style={{ ...tok.mutedSpan, fontSize: 10, opacity: 0.6, lineHeight: 1.4 }}>
-                    {colorMode === "global"
-                      ? "Colors represent absolute yield values."
-                      : "Colors represent the yield spread relative to the longest available maturity (curve inversion)."}
-                  </p>
-                </div>
-                <div>
-                  <div style={tok.lbl}>Date Range</div>
-                  <div style={{ padding: "0 8px 10px" }}>
-                    <Slider
-                      range
-                      min={2000}
-                      max={maxDataYear}
-                      value={[startYear, Math.min(endYear, maxDataYear)]}
-                      onChange={(val) => { setStartYear(val[0]); setEndYear(val[1]); }}
-                      styles={{
-                        track: { backgroundColor: '#D4723C' },
-                        handle: { borderColor: '#D4723C', backgroundColor: '#FFF', opacity: 1 },
-                        rail: { backgroundColor: 'rgba(255,255,255,0.1)' }
-                      }}
-                    />
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#FFF", fontFamily: '"IBM Plex Mono", monospace' }}>
-                    <span>{startYear}</span>
-                    <span>{endYear}</span>
-                  </div>
-                </div>
-                <div>
-                  <div style={tok.lbl}>Maturity Range</div>
-                  <div style={{ padding: "0 8px 10px" }}>
-                    <Slider
-                      range
-                      min={1}
-                      max={30}
-                      value={[matMin, matMax]}
-                      onChange={(val) => { setMatMin(val[0]); setMatMax(val[1]); }}
-                      styles={{
-                        track: { backgroundColor: '#D4723C' },
-                        handle: { borderColor: '#D4723C', backgroundColor: '#FFF', opacity: 1 },
-                        rail: { backgroundColor: 'rgba(255,255,255,0.1)' }
-                      }}
-                    />
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#FFF", fontFamily: '"IBM Plex Mono", monospace' }}>
-                    <span>{matMin}Y</span>
-                    <span>{matMax}Y</span>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* VIEW tab */}
-            {mobTab === "display" && (
-              <div>
-                <div style={tok.lbl}>Display Options</div>
-                <div className="toggle-row" onClick={() => setInvertColors((v) => !v)}>
-                  <span style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", fontWeight: 500 }}>Invert Colors</span>
-                  <div style={tok.tTrack(invertColors)}><div style={tok.tThumb(invertColors)} /></div>
-                </div>
-                <div className="toggle-row" onClick={() => setShowLabels((v) => !v)}>
-                  <span style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", fontWeight: 500 }}>Axis Labels</span>
-                  <div style={tok.tTrack(showLabels)}><div style={tok.tThumb(showLabels)} /></div>
-                </div>
-                <div className="toggle-row" onClick={() => { if (showLabels) setShowGrid((v) => !v); }} style={{ opacity: showLabels ? 1 : 0.4, pointerEvents: showLabels ? "auto" : "none" }}>
-                  <span style={{ fontSize: 13, color: "rgba(255,255,255,0.8)", fontWeight: 500 }}>Grid Lines</span>
-                  <div style={tok.tTrack(showGrid && showLabels)}><div style={tok.tThumb(showGrid && showLabels)} /></div>
-                </div>
-              </div>
-            )}
-
-            {/* DATA tab */}
-            {mobTab === "data" && (
-              <div>
-                <div style={tok.lbl}>Live Data</div>
-                <div style={{ marginBottom: 16, display: "inline-block", padding: "4px 8px", background: "rgba(255,255,255,0.06)", borderRadius: 4, fontSize: 11, fontFamily: '"IBM Plex Mono", monospace', color: "rgba(255,255,255,0.7)" }}>
-                  Current: {dataSource}
-                </div>
-                <p style={{ ...tok.mutedSpan, marginBottom: 14, lineHeight: 1.6 }}>
-                  Fetches Bundesbank BBSIS Svensson curve (1–30Y monthly). Falls back to synthetic if unavailable.
-                </p>
-                {errMsg && <div style={{ ...tok.mutedSpan, color: "#F97316", marginBottom: 10 }}>{errMsg}</div>}
-                {loading && (
-                  <div style={{ marginBottom: 12 }}>
-                    <div className="progress-bar-wrap">
-                      <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
-                    </div>
-                    <span style={tok.mutedSpan}>Fetching… {progress}%</span>
-                  </div>
-                )}
-                <button className="fetch-btn" style={tok.btn} onClick={handleFetch} disabled={loading}>
-                  {loading ? `Loading… ${progress}%` : "↓  Fetch Live Data"}
-                </button>
-              </div>
-            )}
-
-            {/* EXPORT tab */}
-            {mobTab === "export" && (
-              <div>
-                <div style={tok.lbl}>Export</div>
-                <p style={{ ...tok.mutedSpan, marginBottom: 14 }}>Download chart or data</p>
-                <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>
-                  <button className="primary-btn" style={{ ...tok.btnPrimary, width: "100%" }} onClick={() => setShowPopup(true)}>
-                    ↓  EXPORT PNG
-                  </button>
-                  <span
-                    style={{ ...tok.mutedSpan, fontSize: 13, textDecoration: "underline", cursor: "pointer", opacity: 0.8 }}
-                    onClick={executeExportCSV}
-                  >
-                    Export CSV Data (Matrix)
-                  </span>
-                </div>
-              </div>
-            )}
-
-          </div>
-
-          {/* Mobile Footer - Always visible at bottom of sheet */}
-          <div style={{
-            padding: "12px 20px",
-            borderTop: "1px solid rgba(255,255,255,0.05)",
-            background: "#0C0D18",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            gap: 4,
-            textAlign: "center",
-            flexShrink: 0,
-            paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
-          }}>
-            <span style={tok.footerSpan}>Made with ❤️ by Julian Hilgemann</span>
-            <a
-              href="https://www.julianhilgemann.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ ...tok.footerSpan, color: "rgba(255,255,255,0.25)", textDecoration: "none" }}
-            >
-              julianhilgemann.com
-            </a>
-          </div>
-        </div>
-
-      </div>
-    </>
+            <CupIcon /> Buy me a coffee
+          </a>
+        </Dialog>
+      )}
+    </div>
   );
 }
